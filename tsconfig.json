@@ -1,0 +1,47 @@
+{
+  "compilerOptions": {
+    "module": "commonjs",
+    "declaration": true,
+    "removeComments": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "allowSyntheticDefaultImports": true,
+    "target": "es2017",
+    "sourceMap": true,
+    "outDir": "./dist",
+    "baseUrl": "./",
+    "incremental": true,
+    "skipLibCheck": true,
+    "strictNullChecks": true,
+    "noImplicitAny": true,
+    "strictBindCallApply": true,
+    "forceConsistentCasingInFileNames": true,
+    "noFallthroughCasesInSwitch": true,
+    "paths": {
+      "@lib/kafka": [
+        "libs/kafka/src"
+      ],
+      "@lib/kafka/*": [
+        "libs/kafka/src/*"
+      ],
+      "@lib/outbox": [
+        "libs/outbox/src"
+      ],
+      "@lib/outbox/*": [
+        "libs/outbox/src/*"
+      ],
+      "@lib/observability": [
+        "libs/observability/src"
+      ],
+      "@lib/observability/*": [
+        "libs/observability/src/*"
+      ],
+      "@lib/common": [
+        "libs/common/src"
+      ],
+      "@lib/common/*": [
+        "libs/common/src/*"
+      ]
+    }
+  }
+}

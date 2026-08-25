@@ -1,0 +1,33 @@
+# Kế hoạch topic: <tên topic> <số partition>
+# Quy tắc chọn partition: over-provision để còn chỗ scale worker về sau.
+# Partition là TRẦN CỨNG của số consumer trong một group — tăng được, giảm thì không.
+# Chi tiết event schema xem references/events.md
+
+# --- Domain events (partition key = orderId để giữ thứ tự trong 1 đơn) ---
+order.created                    12
+order.confirmed                  12
+order.cancelled                  12
+
+payment.requested                12
+payment.succeeded                12
+payment.failed                   12
+payment.refunded                 12
+
+inventory.reserve-requested      12
+inventory.reserved               12
+inventory.reservation-failed     12
+inventory.released               12
+
+# --- Fan-out cho tác vụ phụ (không cần thứ tự nghiêm ngặt) ---
+notification.requested            6
+
+# --- Retry + DLQ ---
+# Mỗi consumer group có tầng retry riêng; delay tăng dần do consumer tự giữ.
+order.created.retry               6
+order.created.dlq                 3
+payment.requested.retry           6
+payment.requested.dlq             3
+inventory.reserve-requested.retry 6
+inventory.reserve-requested.dlq   3
+notification.requested.retry      3
+notification.requested.dlq        3

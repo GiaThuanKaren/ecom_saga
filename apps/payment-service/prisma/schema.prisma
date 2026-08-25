@@ -1,0 +1,70 @@
+// Schema riêng của payment-service. KHÔNG tham chiếu bảng của service khác.
+// Client sinh vào src/generated/prisma để các service không đụng nhau.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("PAYMENT_DATABASE_URL")
+}
+
+// ============================================================================
+// Model dùng chung — MỌI service đều phải có 2 model này.
+// Được 03-prisma.sh chèn tự động vào schema của từng service.
+// ============================================================================
+
+/// Transactional Outbox: giải bài toán dual-write.
+///
+/// Vấn đề: business logic cần (a) ghi DB và (b) publish Kafka. Không có
+/// transaction nào bao được cả hai. Crash ở giữa => dữ liệu và event lệch nhau.
+///
+/// Cách giải: ghi event vào bảng này TRONG CÙNG transaction với thay đổi dữ liệu.
+/// Một tiến trình riêng (OutboxPublisher) poll bảng này rồi publish lên Kafka.
+/// Đổi lại: publish thành at-least-once => consumer BẮT BUỘC phải idempotent.
+model OutboxEvent {
+  id            String    @id @default(uuid())
+  eventId       String    @unique              // = EventEnvelope.eventId
+  eventType     String
+  topic         String
+  partitionKey  String                          // quyết định thứ tự, thường là aggregateId
+  payload       Json                            // toàn bộ EventEnvelope
+  version       Int       @default(1)
+
+  aggregateType String                          // "Order", "Payment", ...
+  aggregateId   String
+  correlationId String
+  causationId   String?
+
+  publishedAt   DateTime?                       // null = chưa publish
+  attempts      Int       @default(0)
+  lastError     String?
+  createdAt     DateTime  @default(now())
+
+  // Index cho publisher: quét nhanh các bản ghi chưa publish theo thứ tự thời gian
+  @@index([publishedAt, createdAt])
+  @@index([aggregateType, aggregateId])
+  @@map("outbox_events")
+}
+
+/// Chống xử lý trùng ở phía consumer.
+///
+/// Kafka là at-least-once: message sẽ lặp khi rebalance, khi consumer chết
+/// trước lúc commit, khi retry. Unique (eventId, consumerGroup) khiến lần xử lý
+/// thứ hai ném lỗi P2002 và rollback — nghiệp vụ chỉ chạy đúng một lần.
+///
+/// Một event có thể được nhiều group xử lý, nên khoá phải gồm cả consumerGroup.
+model ProcessedEvent {
+  id            String   @id @default(uuid())
+  eventId       String
+  consumerGroup String
+  eventType     String
+  processedAt   DateTime @default(now())
+
+  @@unique([eventId, consumerGroup])
+  // Để job dọn dẹp xoá bản ghi cũ hơn retention của topic
+  @@index([processedAt])
+  @@map("processed_events")
+}
